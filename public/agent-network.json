@@ -1,0 +1,84 @@
+{
+  "metadata": {
+    "name": "trustgate",
+    "description": "Trust gate for peer agent networks: score, explain, human-approve, audit.",
+    "front_agent": "trust_gate"
+  },
+  "tools": [
+    {
+      "name": "trust_gate",
+      "function": {
+        "description": "Entry point. Delegates peer-manifest review.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "peer": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "instructions": "Never auto-trust a peer. Delegate scoring, then require named human approval.",
+      "tools": [
+        "risk_scorer",
+        "approval_clerk",
+        "auditor"
+      ]
+    },
+    {
+      "name": "risk_scorer",
+      "function": {
+        "description": "Transparent 0-100 risk scoring of a peer agent network definition.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "peer": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "instructions": "Explain every point. Flag write actions, private-context leakage, missing schemas, unbounded execution.",
+      "tools": []
+    },
+    {
+      "name": "approval_clerk",
+      "function": {
+        "description": "Creates approval packets; refuses execution actions.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "assessment": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "instructions": "Propose only. A named human approves or rejects. executed is always false for peer actions.",
+      "tools": []
+    },
+    {
+      "name": "auditor",
+      "function": {
+        "description": "Hash-chained audit log of scans, proposals and decisions.",
+        "parameters": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      "instructions": "Append-only. Each entry hashes the previous entry.",
+      "tools": []
+    }
+  ],
+  "private_context": {
+    "deny_by_default": true,
+    "allow_downstream": [],
+    "allow_upstream": []
+  },
+  "execution_limits": {
+    "max_depth": 3,
+    "max_agent_invocations": 12,
+    "max_remote_calls": 0,
+    "timeout_ms": 5000
+  }
+}

@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: trustgate
+    runtime: static
+    buildCommand: ""
+    staticPublishPath: ./public
+    headers:
+      - path: /*
+        name: Access-Control-Allow-Origin
+        value: "*"
