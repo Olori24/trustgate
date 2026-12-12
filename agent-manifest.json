@@ -1,0 +1,29 @@
+{
+  "name": "TrustGate",
+  "description": "Human-approved trust gate for peer agent networks on the open agentic web.",
+  "version": "0.1.0",
+  "license": "MIT",
+  "networks": [
+    {
+      "name": "trustgate",
+      "front_agent": "trust_gate",
+      "definition": "agent-network.json",
+      "runtime": "runtime.js",
+      "capabilities": [
+        "peer-risk-scoring",
+        "approval-packets",
+        "hash-chained-audit"
+      ]
+    }
+  ],
+  "peer_policy": {
+    "contact": "never-automatic",
+    "consent_required": true,
+    "private_context": "deny-by-default",
+    "execution": "propose-only; executed=false"
+  },
+  "inference": {
+    "default": "deterministic-browser-runtime; no LLM key required",
+    "byok": "optional visitor key, never stored or sent by TrustGate"
+  }
+}
