@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TrustGate — human-approved trust for the open agentic web</title>
+<title>TrustGate: human-approved trust for the open agentic web</title>
 <style>body{font-family:system-ui,sans-serif;margin:0;background:#0d1f16;color:#f4efe3}main{max-width:980px;margin:auto;padding:28px}
 h1{font-size:42px;margin:0}.gold{color:#d9a441}.card{background:#14291d;border:1px solid #2b4a38;border-radius:14px;padding:18px;margin:16px 0}
 button{background:#d9a441;border:0;padding:10px 16px;border-radius:9px;font-weight:700;cursor:pointer;margin:4px}
@@ -9,35 +9,67 @@ textarea{height:190px;font-family:ui-monospace,monospace}.badge{display:inline-b
 pre{white-space:pre-wrap;word-break:break-word}small{opacity:.8}</style></head><body><main>
 <p class="badge">OPEN AGENTIC WEB · BROWSER RUNTIME · NO KEY REQUIRED</p>
 <h1>Trust<span class="gold">Gate</span></h1>
-<p>Agents should discover each other — but never auto-trust each other. TrustGate runs a four-agent network
+<p>Agents should discover each other, but never auto-trust each other. TrustGate runs a four-agent network
 (<b>trust_gate → risk_scorer → approval_clerk → auditor</b>) entirely in your browser: it scores a peer agent
 network, explains every point, creates an approval packet, and waits for a <b>named human</b>. It contacts,
-loads and executes <b>nothing</b> — <code>executed:false</code>, always.</p>
+loads and executes <b>nothing</b>: <code>executed:false</code>, always.</p>
 <p><small>Published artifacts: <a href="agent-manifest.json" style="color:#d9a441">agent-manifest.json</a> ·
 <a href="agent-network.json" style="color:#d9a441">agent-network.json</a> · <a href="runtime.js" style="color:#d9a441">runtime.js</a>
-· Private context: deny-by-default · Optional BYOK LLM key is never stored or sent by TrustGate.</small></p>
-<div class="card"><h2>1 · Review a peer agent network</h2>
+· Private context: deny-by-default · Optional BYOK: your key stays in this tab, is never stored, and is sent only to the LLM endpoint you enter below.</small></p>
+<div class="card"><h2>1 · Ask TrustGate</h2>
+<label for="ask">Your request</label>
+<input id="ask" data-agent-check="chat-input" placeholder="Should I trust this peer agent network?" autocomplete="off">
+<button id="askrun" data-agent-check="chat-submit">Ask TrustGate</button>
+<div id="answer" data-agent-check="chat-output" aria-live="polite"></div></div>
+<div class="card"><h2>2 · Review a peer agent network</h2>
 <button id="safe">Load safe sample</button><button id="risky">Load risky sample</button>
 <textarea id="peer" aria-label="Peer agent network JSON"></textarea>
-<button id="run">Run TrustGate</button><div id="out"></div></div>
-<div class="card"><h2>2 · Human decision</h2>
+<button id="run">Run TrustGate</button><div id="out"></div>
+<h3>Optional: explain with your own LLM key (BYOK)</h3>
+<p><small>No key is required for the deterministic review above. If you add one, your browser calls the endpoint you choose directly; TrustGate has no server in this path, stores nothing, and never logs your key. Only the risk result and reasons are sent for explanation, not your peer JSON.</small></p>
+<label for="llm-endpoint">OpenAI-compatible chat completions endpoint</label>
+<input id="llm-endpoint" data-agent-check="byok-endpoint" placeholder="https://api.openai.com/v1/chat/completions" autocomplete="off">
+<label for="llm-model">Model</label>
+<input id="llm-model" data-agent-check="byok-model" placeholder="Model name from your provider" autocomplete="off">
+<label for="llm-key">Your API key</label>
+<input id="llm-key" data-agent-check="byok-key" type="password" placeholder="Paste your own key (stays in this tab)" autocomplete="off">
+<button id="explain" data-agent-check="byok-explain">Explain result with my key</button>
+<button id="clearkey">Clear key</button>
+<div id="llm-out" aria-live="polite"></div></div>
+<div class="card"><h2>3 · Human decision</h2>
 <input id="who" placeholder="Named human approver (required)">
 <button id="approve">Approve packet</button><button id="reject">Reject packet</button>
 <pre id="decision">No packet yet.</pre></div>
-<div class="card"><h2>Audit log (hash-chained)</h2><pre id="audit">—</pre></div>
+<div class="card"><h2>Audit log (hash-chained)</h2><pre id="audit">No audit entries yet.</pre></div>
 <script type="module">
 import {SAMPLES,runTrustGate,decide} from "./runtime.js";
-let packet=null;const $=id=>document.getElementById(id);
+let packet=null,lastResult=null;const $=id=>document.getElementById(id);const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const load=k=>{$("peer").value=JSON.stringify(SAMPLES[k],null,2)};load("risky");
 $("safe").onclick=()=>load("safe");$("risky").onclick=()=>load("risky");
-$("run").onclick=()=>{try{const r=runTrustGate(JSON.parse($("peer").value));packet=r.packet;
- $("out").innerHTML=`<h3>Risk ${r.assessment.score}/100 — ${r.assessment.verdict}</h3>
+const runReview=()=>{try{const r=runTrustGate(JSON.parse($("peer").value));packet=r.packet;lastResult=r;
+ $("out").innerHTML=`<h3>Risk ${r.assessment.score}/100: ${esc(r.assessment.verdict)}</h3>
  <div class="meter"><i style="width:${r.assessment.score}%"></i></div>
- <ul>${r.assessment.reasons.map(x=>`<li>+${x.points} — ${x.reason}</li>`).join("")||"<li>No risk points.</li>"}</ul>
- <p><b>Trace:</b><br>${r.trace.join("<br>")}</p><p><b>Packet:</b> ${packet.id} · ${packet.action} · ${packet.status} · executed:${packet.executed}</p>`;
+ <ul>${r.assessment.reasons.map(x=>`<li>+${x.points}: ${esc(x.reason)}</li>`).join("")||"<li>No risk points.</li>"}</ul>
+ <p><b>Trace:</b><br>${r.trace.map(esc).join("<br>")}</p><p><b>Packet:</b> ${esc(packet.id)} · ${esc(packet.action)} · ${esc(packet.status)} · executed:${packet.executed}</p>`;
  $("audit").textContent=JSON.stringify(r.audit,null,2)+"\nchain valid: "+r.auditValid;
  $("decision").textContent="Awaiting named human decision on "+packet.id;
-}catch(e){$("out").textContent="Error: "+e.message}};
+ return r;}catch(e){$("out").textContent="Error: "+e.message;return null}};
+$("run").onclick=runReview;
+$("askrun").onclick=()=>{const q=$("ask").value.trim()||"Should I trust this peer agent network?";const r=runReview();
+ $("answer").innerHTML=r?`<p><b>You asked:</b> ${esc(q)}</p><p><b>TrustGate:</b> Risk ${r.assessment.score}/100, ${esc(r.assessment.verdict)}. Packet ${esc(r.packet.id)} proposes ${esc(r.packet.action)} and waits for a named human. Nothing was contacted or executed.</p>`:"<p>TrustGate could not review that peer JSON. Fix it below and ask again.</p>";};
+$("ask").addEventListener("keydown",e=>{if(e.key==="Enter")$("askrun").click()});
+$("clearkey").onclick=()=>{$("llm-key").value="";$("llm-out").textContent="Key cleared from this tab."};
+$("explain").onclick=async()=>{const endpoint=$("llm-endpoint").value.trim(),model=$("llm-model").value.trim(),key=$("llm-key").value;
+ if(!lastResult){$("llm-out").textContent="Run TrustGate first, then explain that result.";return}
+ if(!endpoint.startsWith("https://")||!model||!key){$("llm-out").textContent="Add an https endpoint, a model, and your own key. Nothing was sent.";return}
+ $("llm-out").textContent="Asking your chosen endpoint directly from your browser...";
+ try{const res=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},
+  body:JSON.stringify({model,messages:[{role:"system",content:"Explain a TrustGate peer-agent risk result in plain language. Do not change the score, verdict, or human-approval requirement."},
+   {role:"user",content:JSON.stringify({score:lastResult.assessment.score,verdict:lastResult.assessment.verdict,reasons:lastResult.assessment.reasons,packetAction:lastResult.packet.action,executed:false})}]})});
+  if(!res.ok)throw new Error("endpoint returned "+res.status);
+  const data=await res.json();const text=data.choices?.[0]?.message?.content;
+  $("llm-out").textContent=text||"Endpoint replied without an explanation.";
+ }catch(e){$("llm-out").textContent="BYOK explanation failed: "+e.message+". The deterministic TrustGate result above still stands."}};
 const act=d=>{try{if(!packet)throw new Error("run TrustGate first");packet=decide(packet,d,$("who").value);
  $("decision").textContent=JSON.stringify(packet,null,2);}catch(e){$("decision").textContent="Refused: "+e.message}};
 $("approve").onclick=()=>act("approve");$("reject").onclick=()=>act("reject");
