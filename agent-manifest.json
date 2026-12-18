@@ -24,6 +24,6 @@
   },
   "inference": {
     "default": "deterministic-browser-runtime; no LLM key required",
-    "byok": "optional visitor key, never stored or sent by TrustGate"
+    "byok": "optional visitor key entered in the page, kept only in the tab, never stored, and sent by the visitor browser only to the LLM endpoint the visitor chooses"
   }
 }
